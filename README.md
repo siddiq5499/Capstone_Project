@@ -6,12 +6,15 @@ The answer to the first question depends on which number you look at. Half of th
 
 For the second question, the project brings together billing, usage and support history. It estimates churn risk, compares the cost of different call lists and gives agents a way to look up policy answers. All customer records and policies are synthetic.
 
-## Contributions and AI assistance
+## My contribution and use of AI
 
-- **Course materials.** The brief supplied `generate_data.py`, `mock_api.py`, `mock_llm.py` and `run_queries.py`.
-- **Part A.** The student set up the environment, entered and ran the ingestion and cleaning code in stages, and corrected errors while testing it. The AI assistant supplied code, explanations and debugging guidance. The setup and ingestion work is in commit `c09bf7e`, followed by the audit, validation and cleaning work in `c47aacd`.
-- **Parts B through E.** The AI assistant brought the SQL, Python implementations and tests from an AI-generated reference project into this repository. It ran them locally on the Part A data to generate the reports. Commit `88e11eb` contains that implementation.
-- **Documentation and verification.** The student requested additional checks on the reported numbers and file hashes. The AI assistant implemented those checks and drafted this README, including the recommendations below.
+I set up the Python environment and worked through Part A in stages, using AI-provided code and debugging guidance. I ran the ticket requests, corrected the retry loop and checked the results as I went. One bug showed why the ticket count alone was a poor test. The script returned the right number of tickets while requesting the first page twice. I removed the extra request, and the next check confirmed one call per page in that test.
+
+I also ran the subscriber audit and cleaning steps and corrected errors in how the script handled the cleaned and rejected records. During review, I asked for additional checks on the figures in this README and on whether the subscriber file's hash matched the version stored in Git.
+
+For Parts B through E, the AI assistant imported and ran the SQL, statistics, churn modelling and care assistant code and tests from an AI-generated reference project. It also implemented the additional checks and drafted this README, including the recommendations.
+
+The course supplied `generate_data.py`, `mock_api.py`, `mock_llm.py` and `run_queries.py`. The project history records setup and ingestion in `c09bf7e`, the audit and cleaning in `c47aacd`, Parts B through E in `88e11eb` and the additional checks in `7c3ccb8`.
 
 ## Where to start
 
