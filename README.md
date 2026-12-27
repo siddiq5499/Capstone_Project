@@ -6,7 +6,12 @@ The answer to the first question depends on which number you look at. Half of th
 
 For the second question, the project brings together billing, usage and support history. It estimates churn risk, compares the cost of different call lists and gives agents a way to look up policy answers. All customer records and policies are synthetic.
 
-**About this version.** This project was developed with AI assistance. Parts B through E use code from an AI-generated reference implementation. The reports were generated locally from the course data, and the README was drafted with AI assistance.
+## Contributions and AI assistance
+
+- **Course materials.** The brief supplied `generate_data.py`, `mock_api.py`, `mock_llm.py` and `run_queries.py`.
+- **Part A.** The student set up the environment, entered and ran the ingestion and cleaning code in stages, and corrected errors while testing it. The AI assistant supplied code, explanations and debugging guidance. The setup and ingestion work is in commit `c09bf7e`, followed by the audit, validation and cleaning work in `c47aacd`.
+- **Parts B through E.** The AI assistant brought the SQL, Python implementations and tests from an AI-generated reference project into this repository. It ran them locally on the Part A data to generate the reports. Commit `88e11eb` contains that implementation.
+- **Documentation and verification.** The student requested additional checks on the reported numbers and file hashes. The AI assistant implemented those checks and drafted this README, including the recommendations below.
 
 ## Where to start
 
@@ -46,9 +51,6 @@ $chartLog | Set-Content -Encoding ascii outputs/pytest_charts.txt
 # Train and evaluate the models
 & $py part_d_model.py
 
-# Recalculate D-4 at INR 1,000 per contact across the full grid
-& $py -c "import pandas as pd; d=pd.read_csv('outputs/threshold_table.csv'); d['net_1000']=d.tp*0.35*4800-(d.tp+d.fp)*1000; print(d[['threshold','net_1000']].to_string(index=False))"
-
 # Evaluate the assistant, test the console and build the queue
 & $py part_e_extract.py
 & $py rag.py
@@ -57,17 +59,24 @@ $chartLog | Set-Content -Encoding ascii outputs/pytest_charts.txt
 $appLog | Set-Content -Encoding ascii outputs/pytest_app.txt
 & $py part_e_queue.py
 
+# Calculate the comparisons cited below
+& $py readme_numbers.py
+
 # Optional interactive session. Stop with Ctrl+C.
 & $py -m streamlit run app.py --server.address 127.0.0.1 --browser.gatherUsageStats false
 ```
 
-The generator prints `2450 3582 8 30 16 40 14`. It rewrites the raw files in `data/`. Part A writes `data/clean/`, and Part B rebuilds the local database `data/care.db`. The reports cited below are in `outputs/`. Timings vary by machine. The chart tests inspect figures in memory. The recorded run passed three chart tests and one app test covering the full conversation flow.
+The generator prints `2450 3582 8 30 16 40 14`. It rewrites the raw files in `data/`. Part A writes `data/clean/`, and Part B rebuilds the local database `data/care.db`. The reports cited below are in `outputs/`. For the differences and ratios quoted below, see `readme_numbers.csv`. A suffix of `_pp` means percentage points. Timings vary by machine. The chart tests inspect figures in memory. The recorded run passed three chart tests and one app test covering the full conversation flow.
 
 ## Part A · Data quality
 
 The ticket API returned 3,594 records across 72 non-empty pages. Twelve IDs appeared twice, so the first copy of each ticket was kept. After removing subscribers with missing or unknown plans, 14 tickets and 72 monthly usage records had no matching subscriber. The three clean tables contain 2,388 subscribers, 3,568 tickets and 14,328 monthly usage records.
 
-The raw schema check flagged 1,255 rows. The cleaned data had zero violations of the specified rules. The subscriber file also had the same SHA-256 hash on two runs. These checks cover consistency and repeatability. They cannot establish whether a particular customer's bill was correct. See `ingest_report.json`, `validation_report.csv`, `rejected_rows.csv` and `clean_log.json`.
+The raw schema check flagged 1,255 rows. The cleaned data had zero violations of the specified rules. Both cleaning runs produced the same SHA-256 hash for the subscriber file. The cleaned CSV files use LF line endings so Git preserves their bytes across platforms. These checks cover consistency and repeatability. They cannot establish whether a particular customer's bill was correct. See `ingest_report.json`, `validation_report.csv`, `rejected_rows.csv` and `clean_log.json`.
+
+### Checks made during development
+
+An early version requested page 1 twice. The ticket count looked right, but the API call count exposed the extra request. Removing the request before the loop fixed the extra call. Later, a duplicate `sleep()` call made the script wait twice for each retry while its counter recorded the delay once. Recording each delay through the `sleep` argument exposed the mismatch. In the corrected run, the delays totalled 19 seconds, matching `outputs/ingest_report.json`.
 
 ### A-1. Which errors could distort churn predictions?
 
@@ -83,10 +92,10 @@ The experiment hid the same 200 known bills for all three methods. In `imputatio
 
 | Query | SQLite seconds | pandas seconds | DuckDB seconds |
 |---|---:|---:|---:|
-| q07 · highest charges per city | 0.02235 | 0.02380 | 0.26577 |
-| q08 · usage trend | 0.18026 | 0.51819 | 0.09952 |
+| q07 · highest charges per city | 0.00581 | 0.00706 | 0.10138 |
+| q08 · usage trend | 0.02505 | 0.03909 | 0.01574 |
 
-SQLite was fastest for ranking customers within cities (q07). DuckDB was fastest for the rolling usage calculation (q08). The times in `engine_comparison.csv` come from just 2,388 subscribers and 14,328 usage rows. For a nightly run on 100 million rows, I would try DuckDB first because it can process large analytical queries directly from files. Before committing to that choice, I would repeat both jobs at full size and measure peak memory and disk use. The q07 result gives a good reason to include SQLite in that trial.
+SQLite was fastest for ranking customers within cities (q07). DuckDB was fastest for the rolling usage calculation (q08). The times in `engine_comparison.csv` come from just 2,388 subscribers and 14,328 usage rows. For a nightly run on 100 million rows, try DuckDB first because it can query large files directly. Benchmark both jobs against SQLite at full size and measure peak memory and disk use before deciding. The six checks in `sql_pandas_reconciliation.csv` agree on the results for this dataset.
 
 In `sql_q05_set_operations.csv`, each category starts with distinct subscriber IDs. `UNION ALL` counts 1,501 category memberships, useful for estimating category workloads. `UNION` gives 1,261 people for a single outreach list. The 240 people in both categories explain the difference.
 
@@ -127,7 +136,7 @@ In `error_rates.csv`, 2,000 simulations per scenario gave the following results.
 | 40 | 6.85% | 26.00% |
 | 160 | 5.55% | 89.15% |
 
-For a service review, spend the extra 120 reviews per study. The larger sample detects nearly nine in ten four-hour delays, compared with about one in four for the smaller sample.
+Review 160 tickets if staffing allows. The extra 120 reviews raised the chance of detecting a four-hour increase in the population mean from 26.00% to 89.15% in the simulations. These rates describe repeated studies, not individual tickets.
 
 ### C-3. Who would use each chart?
 
@@ -135,7 +144,7 @@ For a service review, spend the extra 120 reviews per study. The larger sample d
 |---|---|---|
 | City bars for regional leads | Hyderabad had the longest metro mean at 30.12 hours (`confidence_intervals.csv`). | A shared zero baseline makes the four means easy to compare. |
 | Histogram for shift managers | Half the closed tickets took at most 21.9 hours, while the mean reached 26.07 (`descriptives.csv`). | Bins show the long right tail that pulls up the mean. |
-| Correlation heatmap for analysts | Usage change and churn have a correlation of −0.30, calculated in `charts.py` from `subscriber_features.csv`. | Colour and signed values help analysts scan multiple relationships together. |
+| Correlation heatmap for analysts | Usage change and churn have a correlation of −0.30, recorded in `chart_numbers.json` from `subscriber_features.csv`. | Colour and signed values help analysts scan multiple relationships together. |
 
 ### C-4. Which slow cases merit manual review?
 
@@ -155,11 +164,11 @@ Of the 16 models in `model_comparison.csv`, plain logistic regression had the hi
 
 | Model | Mean AUC | AUC range | Train accuracy | Validation accuracy | Mean fit time |
 |---|---:|---:|---:|---:|---:|
-| Logistic regression | 0.878 | 0.823–0.934 | 0.902 | 0.898 | 0.071 s |
-| Random forest, 100 trees | 0.851 | 0.775–0.927 | 1.000 | 0.891 | 0.860 s |
-| Gradient boosting, learning rate 0.1 | 0.870 | 0.824–0.916 | 0.944 | 0.894 | 0.744 s |
+| Logistic regression | 0.878 | 0.823–0.934 | 0.902 | 0.898 | 0.006 s |
+| Random forest, 100 trees | 0.851 | 0.775–0.927 | 1.000 | 0.891 | 0.148 s |
+| Gradient boosting, learning rate 0.1 | 0.870 | 0.824–0.916 | 0.944 | 0.894 | 0.159 s |
 
-I would start with logistic regression. Its training and validation accuracies differ by less than half a percentage point. The forest scored almost perfectly on the training data but lost about 11 percentage points on validation. Boosting came close to logistic regression on AUC and took over ten times as long to fit in this run.
+Logistic regression is the first choice for a pilot. Its training and validation accuracies differ by less than half a percentage point. The forest scored almost perfectly on the training data but lost about 11 percentage points on validation. Boosting came close to logistic regression on AUC and took 28.4 times as long to fit in this run.
 
 The AUC ranges overlap, so the small lead alone is not decisive. The simpler model also makes it easier to explain which factors raised a score. The trade-off is that combinations of factors, such as a price increase alongside a drop in usage, may need to be added explicitly.
 
@@ -173,7 +182,7 @@ At the default 0.50 cutoff on 478 test subscribers, `imbalance_comparison.csv` s
 | Balanced class weights | 0.791 | 0.373 | 0.758 | 0.500 |
 | SMOTE on scaled training rows | 0.793 | 0.374 | 0.742 | 0.498 |
 
-For a fixed 0.50 cutoff and a recall-first campaign, choose balanced weights. They catch about 76% of churners, but only 37% of those called actually churned. That means more unnecessary calls. For the costed campaign below, use plain logistic regression with its separately evaluated cutoff. The cost grid only covers that model.
+For a fixed 0.50 cutoff and a recall-first campaign, choose balanced weights. They catch about 76% of churners, but only 37% of those called actually churned. That means more unnecessary calls. For the paid campaign below, the brief specifies plain logistic regression. Only that model was evaluated across the cost grid, so these results cannot establish which of the three strategies would earn the most at its own best cutoff.
 
 ### D-4. Which threshold pays for the calls?
 
@@ -184,7 +193,11 @@ Each true positive has an expected retained value of 35% × INR 4,800 = INR 1,68
 | Highest F1 | 0.25 | 40 | 41 | 0.54422 | INR 26,700 |
 | Highest net value | 0.30 | 37 | 33 | 0.54412 | INR 27,160 |
 
-Choosing F1 costs INR 460. The 0.30 cutoff saves 11 calls and misses three more churners. At INR 1,000 per call, the calculation in **How to run** gives a loss of INR 7,840 at 0.30. The best of the 13 tested thresholds becomes 0.70, with 16 true positives, two false positives and INR 8,880 net value. This is the grid's upper edge. Higher thresholds remain untested.
+Choosing F1 costs INR 460. The 0.30 cutoff saves 11 calls and misses three more churners. At INR 1,000 per call, `threshold_table_cost1000.csv` shows a loss of INR 7,840 at 0.30. The best of the 13 tested thresholds becomes 0.70, with 16 true positives, two false positives and INR 8,880 net value. This is the grid's upper edge. Higher thresholds remain untested.
+
+**How to interpret the estimate.** The same 478 test rows were used to choose the threshold and report its value. That can make the winning estimate optimistic. Before using it for a budget, select the cutoff on validation data, freeze it and measure the result on a later group of subscribers.
+
+**How the queue gets its scores.** Part E reads `churn_scores.csv`. Each subscriber's probability came from a model trained on other subscribers. The out-of-fold AUC was 0.873 (`churn_scores_summary.json`). This checks how well the model ranks risk. Whether a call actually prevents churn requires a separate trial.
 
 ### D-5. What actions do the coefficients suggest?
 
@@ -232,21 +245,21 @@ All 14 guard cases passed in `guard_results.csv`. The limiter denied calls at se
 
 ### E-4. Which tickets should agents see first?
 
-Both queues take 25 tickets and sort by urgency first. The risk-aware queue then uses the risk band before arrival time. The rates below count each subscriber once, even when the person opened several tickets.
+Both queues draw 25 tickets from the 293 accepted extractions and sort by urgency first. The risk-aware queue then uses risk band before arrival time. `part_e_queue.py` looks up observed churn only after both lists are fixed. The rates below count each subscriber once, even when the person opened several tickets.
 
 | Queue | Distinct subscribers | Observed churn rate |
 |---|---:|---:|
 | Urgency then arrival | 25 | 12.00% |
 | Urgency then risk then arrival | 23 | 60.87% |
 
-In `queue_evaluation.json`, the risk-aware rate is 4.39 times the 13.86% base rate. The urgency-only list contained 17 Low-band tickets that lose priority when risk breaks ties. Use urgency and arrival time alone if the service promise requires first-come treatment within an urgency level. Churn concentration alone cannot show how many customers a call would retain.
+The risk-aware queue reached two fewer distinct subscribers, but its observed churn rate was 48.87 percentage points higher than the urgency-only queue's. The lift of 4.39 in `queue_evaluation.json` uses the overall 13.86% churn rate as the baseline. The urgency-only list contained 17 Low-band tickets that lose priority when risk breaks ties. Use urgency and arrival time alone if the service promise requires first-come treatment within an urgency level. Churn concentration alone cannot show how many customers a call would retain.
 
 ## Trade-off ledger
 
 | Alternatives compared | Measured numbers and file | Choice | What it costs |
 |---|---|---|---|
 | A-2 · Overall mean, overall median, plan median | MAE of INR 194.38, 187.15 and 50.25 in `imputation_experiment.csv` | Plan median | Needs a fallback for unseen plans |
-| B-1 · SQLite, pandas, DuckDB | q08 took 0.18026, 0.51819 and 0.09952 s in `engine_comparison.csv` | Pilot DuckDB | q07 took 0.26577 s against SQLite's 0.02235 s |
+| B-1 · SQLite, pandas, DuckDB | q08 took 0.02505, 0.03909 and 0.01574 s in `engine_comparison.csv` | Pilot DuckDB | q07 took 0.10138 s against SQLite's 0.00581 s |
 | C-2 · 40 or 160 tickets | Power of 26.00% or 89.15% in `error_rates.csv` | 160 tickets | 120 extra reviews per study |
 | C-4 · IQR multipliers 1, 1.5 or 3 | 254, 160 or 34 flags in `outliers.csv` | 1.5 | 126 more reviews than the strict rule |
 | D-2 · Logistic, forest or boosting | Mean AUC of 0.878, 0.851 or 0.870 in `model_comparison.csv` | Logistic regression | May miss nonlinear effects |

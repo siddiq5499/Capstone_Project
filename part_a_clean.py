@@ -71,7 +71,7 @@ audit_report = pd.DataFrame(
     columns=["check", "value"]
 )
 
-audit_report.to_csv("outputs/audit_report.csv", index=False)
+audit_report.to_csv("outputs/audit_report.csv", index=False, lineterminator="\n")
 
 print(audit_report)
 
@@ -258,7 +258,7 @@ def clean_all():
     ids = subs["subscriber_id"]
 
     path = folder / "subscribers.csv"
-    subs.to_csv(path, index=False)
+    subs.to_csv(path, index=False, lineterminator="\n")
 
     rows, _ = fetch_all(MockTicketAPI(), sleep=lambda s: None)
 
@@ -287,16 +287,16 @@ def clean_all():
 
     tickets.to_csv(
         folder / "tickets.csv",
-        index=False,
+        index=False, lineterminator="\n",
         date_format="%Y-%m-%dT%H:%M:%S"
     )
 
     usage = usage[usage["subscriber_id"].isin(ids)]
 
-    usage.to_csv(folder / "monthly_usage.csv", index=False)
+    usage.to_csv(folder / "monthly_usage.csv", index=False, lineterminator="\n")
 
     pd.concat(rejects, ignore_index=True).to_csv(
-        out / "rejected_rows.csv", index=False
+        out / "rejected_rows.csv", index=False, lineterminator="\n"
     )
     log = {
         "exact_duplicates_dropped": int(audit["exact_duplicate_rows"]),
@@ -333,7 +333,7 @@ clean_validation = validation_summary(
 pd.DataFrame(
     raw_validation + clean_validation,
     columns=["stage", "field", "rule", "violations"]
-).to_csv(out / "validation_report.csv", index=False)
+).to_csv(out / "validation_report.csv", index=False, lineterminator="\n")
 charge = "monthly_charges_inr"
 
 known = clean_df[
@@ -366,7 +366,7 @@ experiment = pd.DataFrame(
 
 experiment.to_csv(
     out / "imputation_experiment.csv",
-    index=False
+    index=False, lineterminator="\n"
 )
 
 print(log)

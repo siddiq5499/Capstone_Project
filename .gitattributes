@@ -1,0 +1,8 @@
+# Keep the cleaned data byte-identical across Git checkouts.
+data/clean/*.csv text eol=lf
+outputs/audit_report.csv text eol=lf
+outputs/validation_report.csv text eol=lf
+outputs/rejected_rows.csv text eol=lf
+outputs/imputation_experiment.csv text eol=lf
+outputs/threshold_table_cost1000.csv text eol=lf
+outputs/readme_numbers.csv text eol=lf

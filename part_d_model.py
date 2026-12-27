@@ -200,6 +200,11 @@ def choose(prob):
     grid = table(
         "threshold_table", "threshold tp fp fn precision recall f1 net_value_inr", rows
     )
+    # Keep the same predictions and charge an additional INR 500 per call.
+    doubled = grid[["threshold", "net_value_inr"]].copy()
+    doubled["net_value_inr"] -= (1000 - 500) * (grid["tp"] + grid["fp"])
+    doubled.to_csv(out / "threshold_table_cost1000.csv", index=False, lineterminator="\n")
+
     best = grid.loc[grid.net_value_inr.idxmax()]
     f = grid.loc[grid.f1.idxmax()]
     save(

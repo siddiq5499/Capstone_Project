@@ -17,6 +17,15 @@ def write(name, columns, rows):
     )
 
 
+# Use the same feature rows and Pearson correlation as the heatmap.
+features = pd.read_csv(out / "subscriber_features.csv")
+correlation = features["usage_change_pct"].corr(features["churned"])
+(out / "chart_numbers.json").write_text(
+    json.dumps({"usage_change_pct_churned_correlation": float(correlation)},
+               indent=2, allow_nan=False),
+    encoding="utf-8",
+)
+
 q1, q3 = hours.quantile([0.25, 0.75])
 pop_sd = values.std()
 metrics = dict(
